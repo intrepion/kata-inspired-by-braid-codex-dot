@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts && node scripts/verify-arcade.mjs",
     "check": "npm run typecheck && npm test && npm run build",
+    "coverage": "node tools/coverage/run.mjs",
     "start": "node scripts/serve.mjs",
     "check:arcade": "node scripts/verify-arcade.mjs"
   },
