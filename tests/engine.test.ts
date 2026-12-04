@@ -226,3 +226,38 @@ test("lingering in a vault never erases the route back to the room origin", () =
   assert.equal(e.state.player.y, 318);
   assert.equal(e.memories.size, 1);
 });
+
+test("a saved journey cannot carry memories across hours or claim an unopened exit", () => {
+  const fresh = new Engine();
+  const save = JSON.parse(fresh.serialize());
+  assert.equal(Engine.restore(JSON.stringify({...save,memories:["unknown-memory"]})), undefined);
+  assert.equal(Engine.restore(JSON.stringify({...save,memories:[1]})), undefined);
+  assert.equal(Engine.restore(JSON.stringify({...save,complete:true})), undefined);
+  const ready = JSON.parse(fresh.serialize());
+  ready.memories = fresh.level.memories.map(m => m.id);
+  ready.complete = true;
+  assert.equal(Engine.restore(JSON.stringify(ready)), undefined);
+  ready.state.player.x = 922;
+  ready.state.dead = true;
+  assert.equal(Engine.restore(JSON.stringify(ready)), undefined);
+  ready.state.dead = false;
+  ready.state.player.y = 354;
+  assert.equal(Engine.restore(JSON.stringify(ready)), undefined);
+  ready.state.player.y = 318;
+  assert.ok(Engine.restore(JSON.stringify(ready))?.complete);
+});
+
+test("restore rejects impossible rewind snapshots rather than corrupting the recovered timeline", () => {
+  const e = new Engine();
+  e.tick({right:true});
+  const save = JSON.parse(e.serialize());
+  for (const [field,value] of [["x",-1],["y",701],["vx",4],["coyote",7],["buffer",8],["grounded",1]]) {
+    const corrupt = structuredClone(save);
+    corrupt.history[0].player[field] = value;
+    assert.equal(Engine.restore(JSON.stringify(corrupt)), undefined, field);
+  }
+  const restored = Engine.restore(JSON.stringify(save));
+  assert.ok(restored);
+  restored.tick({rewind:true});
+  assert.equal(restored.state.player.x,65);
+});
