@@ -254,7 +254,7 @@ test("restore rejects impossible rewind snapshots rather than corrupting the rec
   for (const [field,value] of [["x",-1],["y",701],["vx",4],["coyote",7],["buffer",8],["grounded",1]]) {
     const corrupt = structuredClone(save);
     corrupt.history[0].player[field] = value;
-    assert.equal(Engine.restore(JSON.stringify(corrupt)), undefined, field);
+    assert.equal(Engine.restore(JSON.stringify(corrupt)), undefined, String(field));
   }
   const restored = Engine.restore(JSON.stringify(save));
   assert.ok(restored);
