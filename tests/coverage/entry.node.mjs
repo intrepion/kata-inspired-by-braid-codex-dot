@@ -30,6 +30,9 @@ test('actual entry focus pause clears held movement, rewind restores prior time,
    AudioContext, matchMedia:()=>({matches:true}),requestAnimationFrame:f=>frames.push(f),
    localStorage:{getItem:()=>'{malformed',setItem(k,v){assert.equal(k,'hours-we-keep-v1');if(writesDenied)throw Error('denied');stored=v;}}
  });
+ // Start the fixture clock at zero; process startup time must not determine
+ // whether the autosave interval is exercised.
+ Object.defineProperty(globalThis,'performance',{value:{now:()=>0},configurable:true});
  await import('../../src/main.ts');
  const overlay=el('overlay'), button=()=>overlay.children.at(-1);
  const state=()=>Engine.restore(stored).state;
@@ -38,6 +41,9 @@ test('actual entry focus pause clears held movement, rewind restores prior time,
  const key=(type,code)=>docEvents[type]({code,preventDefault:noop});
  assert.match(el('notice').textContent,/unreadable save/);
  assert.equal(button().textContent,'Enter the garden');
+ right.handlers.pointerdown({pointerId:1,preventDefault:noop});
+ assert.equal(right.capture,undefined,'intro must not capture movement');
+
  button().click();assert.equal(overlay.classList.contains('hidden'),true);
  const original=state();
  el('sound').click();assert.equal(el('sound').attrs['aria-pressed'],'true');
@@ -54,4 +60,37 @@ test('actual entry focus pause clears held movement, rewind restores prior time,
  writesDenied=false;el('restart').click();
  assert.equal(state().time,0);assert.equal(overlay.classList.contains('hidden'),true);
  el('sound').click();assert.equal(el('sound').attrs['aria-pressed'],'false');
+
+ // A canceled touch must not keep walking; an auto-repeat from a released
+ // physical key must not start moving in the next run.
+ right.handlers.pointerdown({pointerId:9,preventDefault:noop});
+ tick(5);events.pagehide();
+ const walking=state().player.x;
+ assert.ok(walking>original.player.x);
+ right.handlers.pointercancel({pointerId:9});
+ assert.equal(right.classList.contains('held'),false);
+ tick(22);events.pagehide();
+ const settled=state().player.x;
+ docEvents.keydown({code:'KeyD',repeat:true,preventDefault:noop});
+ tick(12);events.pagehide();
+ assert.equal(state().player.x,settled);
+ key('keydown','KeyD');tick(8);events.pagehide();
+ assert.ok(state().player.x>settled);
+ key('keyup','KeyD');
+
+ // Escape pauses only once per physical key press. The explicit pause
+ // control resumes the same journey, and merely becoming visible is inert.
+ key('keydown','Escape');
+ assert.equal(button().textContent,'Resume');
+ docEvents.keydown({code:'Escape',repeat:true,preventDefault:noop});
+ document.hidden=false;docEvents.visibilitychange();
+ assert.equal(button().textContent,'Resume');
+ el('pause').click();
+ assert.equal(overlay.classList.contains('hidden'),true);
+
+ // A full interval on the fixture clock must save without pagehide.
+ const beforeAutosave=state().time;
+ tick(70);
+ assert.ok(state().time>beforeAutosave);
+
 });
