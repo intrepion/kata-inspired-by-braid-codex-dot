@@ -261,3 +261,50 @@ test("restore rejects impossible rewind snapshots rather than corrupting the rec
   restored.tick({rewind:true});
   assert.equal(restored.state.player.x,65);
 });
+
+test("rewind with no stored frame leaves the room origin intact", () => {
+  const e = new Engine();
+  const origin = structuredClone(e.state);
+  e.tick({ rewind: true });
+  assert.deepEqual(e.state, origin);
+  assert.equal(e.history.length, 0);
+  assert.equal(e.rewinding, true);
+});
+
+test("vault side walls stop leftward movement without snapping the keeper to the surface", () => {
+  const e = new Engine();
+  Object.assign(e.state.player, { x: 252, y: 444, vy: 0, grounded: false });
+  e.tick({ left: true });
+  assert.equal(e.state.player.x, 250);
+  assert.ok(e.state.player.y > 444);
+  assert.equal(e.state.player.grounded, false);
+});
+
+test("the remembered bridge stops upward jumps and lets a recovered overlap fall clear", () => {
+  const e = new Engine(2);
+  e.bell = true;
+  Object.assign(e.state.player, { x: 580, y: 369, vy: -6.5, grounded: false });
+  e.tick({});
+  assert.equal(e.state.player.y, 366);
+  assert.equal(e.state.player.vy, 0);
+  assert.equal(e.state.player.grounded, false);
+
+  // The bell persists when restoring earlier snapshots, including frames
+  // from before the bridge occupied these coordinates.
+  e.history.push(
+    structuredClone({
+      ...e.state,
+      player: { ...e.state.player, y: 357, vy: 0 },
+    }),
+  );
+  e.tick({ rewind: true });
+  assert.equal(e.bell, true);
+  assert.equal(e.state.player.y, 357);
+  e.tick({});
+  assert.ok(e.state.player.y > 357);
+  assert.equal(e.state.player.grounded, false);
+});
+
+test("oversized saves fail before reading their payload", () => {
+  assert.equal(Engine.restore(" ".repeat(650_001)), undefined);
+});

@@ -38,3 +38,32 @@ test('all scenes render their goal labels without mutating simulation, and motio
   assert.notDeepEqual(draw(e,100).dots,draw(e,600).dots);
  }finally{delete globalThis.matchMedia;}
 });
+
+test("rewind draws only the recent trail rather than every stored pose", () => {
+  const e = new Engine();
+  for (let i = 0; i < 241; i++) e.tick({});
+  e.tick({ rewind: true });
+  assert.equal(e.history.length, 240);
+  const poses = [],
+    gradient = { addColorStop() {} };
+  const context = new Proxy(
+    {
+      createLinearGradient: () => gradient,
+      createRadialGradient: () => gradient,
+      fillRect(x, y, w, h) {
+        if (this.fillStyle === "#aae3ed18") poses.push([x, y, w, h]);
+      },
+    },
+    { get: (o, k) => o[k] ?? (() => {}) },
+  );
+  const previous = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: true });
+  try {
+    render(context, e, 0);
+    assert.equal(poses.length, 10);
+    assert.ok(poses.every((p) => p[2] === 24 && p[3] === 32));
+  } finally {
+    if (previous) globalThis.matchMedia = previous;
+    else delete globalThis.matchMedia;
+  }
+});

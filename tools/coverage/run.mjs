@@ -63,7 +63,9 @@ if (out) {
     const rawDir = path.join(dir, 'raw');
     fs.mkdirSync(rawDir);
     const tests = ['tests/engine.test.ts', 'tests/coverage/render.node.mjs',
-      'tests/coverage/entry.node.mjs', 'tests/coverage/ending.node.mjs'];
+      'tests/coverage/entry.node.mjs', 'tests/coverage/ending.node.mjs',
+      'tests/coverage/progress.node.mjs', 'tests/coverage/storage-denied.node.mjs',
+      'tests/coverage/empty-save.node.mjs'];
     for (const test of tests) fs.accessSync(new URL(test, root), fs.constants.R_OK);
     const run = spawnSync(process.execPath, ['--import', fileURLToPath(import.meta.url), '--test', ...tests],
       { cwd: root, stdio: 'inherit', env: { ...process.env, HOURS_WE_KEEP_COVERAGE_DIR: rawDir } });
@@ -85,6 +87,7 @@ if (out) {
       map.merge(raw);
     }
     if (observed.size !== files.length) throw new Error('Missing authored runtime observations.');
+    if (process.argv[2]) fs.writeFileSync(path.resolve(process.argv[2]), JSON.stringify(map.toJSON()));
     for (const kind of ['lines', 'branches']) {
       const { covered, total } = map.getCoverageSummary()[kind];
       console.log(`First-party app ${kind}: ${covered}/${total} (${(100 * covered / total).toFixed(2)}%)`);
